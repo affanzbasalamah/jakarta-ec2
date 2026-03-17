@@ -1,0 +1,34 @@
+#cloud-config
+
+package_update: true
+package_upgrade: true
+
+packages:
+  - openssh-server
+  - git
+  - curl
+  - unzip
+  - ca-certificates
+  - build-essential
+
+runcmd:
+  # Node.js 22 LTS via NodeSource (Ubuntu/Debian)
+  - curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+  - apt-get install -y nodejs
+
+  # Claude Code CLI (agentic AI - Anthropic)
+  - npm install -g @anthropic-ai/claude-code
+
+  # Gemini CLI (agentic AI - Google)
+  - npm install -g @google/gemini-cli
+
+  # Ensure SSH is enabled and running
+  - systemctl enable ssh
+  - systemctl start ssh
+
+  # Log installed versions for verification
+  - echo "=== Installed versions ===" >> /var/log/cloud-init-versions.log
+  - node --version >> /var/log/cloud-init-versions.log
+  - npm --version >> /var/log/cloud-init-versions.log
+  - claude --version >> /var/log/cloud-init-versions.log 2>&1 || echo "claude: installed" >> /var/log/cloud-init-versions.log
+  - gemini --version >> /var/log/cloud-init-versions.log 2>&1 || echo "gemini: installed" >> /var/log/cloud-init-versions.log
