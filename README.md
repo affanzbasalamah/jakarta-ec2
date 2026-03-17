@@ -61,10 +61,76 @@ sudo cat /var/log/cloud-init-versions.log
 sudo cat /var/log/cloud-init-output.log
 ```
 
-### 6. Destroy when done
+### 6. Delete the Instance
+
+#### Step 1 — Preview what will be destroyed (dry run)
+
+Always run this first to see exactly which resources Terraform will delete before committing:
+
+```bash
+terraform plan -destroy
+```
+
+#### Step 2 — Destroy all resources
 
 ```bash
 terraform destroy
+```
+
+Terraform will print a destruction plan and prompt you to confirm:
+
+```
+Do you really want to destroy all resources?
+  Terraform will destroy all your managed infrastructure, as shown above.
+  There is no undo. Only 'yes' will be accepted to confirm.
+
+  Enter a value: yes
+```
+
+Type `yes` and press Enter. Terraform deletes resources in the correct dependency order (instance → security group → key pair).
+
+#### Destroy without confirmation prompt (scripting / CI)
+
+```bash
+terraform destroy -auto-approve
+```
+
+#### Destroy only the EC2 instance (keep key pair and security group)
+
+```bash
+terraform destroy -target=aws_instance.main
+```
+
+You can re-create just the instance later with:
+
+```bash
+terraform apply -target=aws_instance.main
+```
+
+#### What gets deleted
+
+| Resource | Terraform ID | Notes |
+|----------|-------------|-------|
+| EC2 Instance | `aws_instance.main` | VM terminated |
+| Root EBS Volume | _(attached to instance)_ | Deleted automatically (`delete_on_termination = true`) |
+| Security Group | `aws_security_group.main` | SSH + ICMP rules removed |
+| Key Pair | `aws_key_pair.main` | Removed from AWS; your local `~/.ssh/id_ed25519` is **not** deleted |
+
+#### Step 3 — Verify deletion
+
+```bash
+# Terraform state should be empty
+terraform state list
+
+# Confirm no managed resources remain
+terraform show
+
+# Cross-check with AWS CLI
+aws ec2 describe-instances \
+  --filters "Name=tag:Name,Values=affanz-jakarta-ec2" \
+  --query "Reservations[].Instances[].{ID:InstanceId,State:State.Name}" \
+  --region ap-southeast-3 \
+  --profile affanzbasalamah
 ```
 
 ## Switching Regions
